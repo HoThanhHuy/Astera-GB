@@ -12,10 +12,10 @@ export class NewarkScene extends Phaser.Scene {
   create() {
     this.drawTown();
 
-    this.player = this.add.rectangle(30 * TILE, 25 * TILE, 10, 12, 0x294a76)
-      .setDepth(20);
-    this.add.rectangle(this.player.x, this.player.y - 8, 8, 5, 0xe9c69b)
-      .setDepth(21);
+    this.player = this.add.container(30 * TILE, 25 * TILE, [
+      this.add.rectangle(0, 0, 10, 12, 0x294a76),
+      this.add.rectangle(0, -8, 8, 5, 0xe9c69b)
+    ]).setDepth(20);
 
     this.cameras.main.setBounds(0, 0, MAP_W * TILE, MAP_H * TILE);
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
