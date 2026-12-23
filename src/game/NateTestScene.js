@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 
-// Nate's BW2 sheet is an irregular atlas with chroma-key backgrounds.
-// The bottom section contains a clean 4-frame strip for each of 3 facings.
+// Nate's regular overworld walking cycles are in the upper-left atlas block.
+// The large 4x3 block at the bottom is a fishing animation and must not be used.
 const nateSheet = new URL('../../Overworld/Nate.png', import.meta.url).href;
-const FRAME_W = 65;
-const FRAME_H = 64;
+const FRAME_W = 33;
+const FRAME_H = 33;
 const STRIP_X = 0;
-const STRIP_Y = 528;
+const STRIP_Y = 0;
 
 export class NateTestScene extends Phaser.Scene {
   constructor() {
@@ -21,14 +21,14 @@ export class NateTestScene extends Phaser.Scene {
     const worldW = 640;
     const worldH = 480;
 
-    // Build a transparent, correctly cropped texture from the bottom 4x3 strip.
+    // Extract the 3-frame walk cycles from the upper-left 3-column block.
     const source = this.textures.get('nate-source').getSourceImage();
-    const texture = this.textures.createCanvas('nate-clean', FRAME_W * 4, FRAME_H * 3);
+    const texture = this.textures.createCanvas('nate-clean', FRAME_W * 3, FRAME_H * 4);
     const ctx = texture.getContext();
-    ctx.drawImage(source, STRIP_X, STRIP_Y, FRAME_W * 4, FRAME_H * 3,
-      0, 0, FRAME_W * 4, FRAME_H * 3);
+    ctx.drawImage(source, STRIP_X, STRIP_Y, FRAME_W * 3, FRAME_H * 4,
+      0, 0, FRAME_W * 3, FRAME_H * 4);
 
-    const pixels = ctx.getImageData(0, 0, FRAME_W * 4, FRAME_H * 3);
+    const pixels = ctx.getImageData(0, 0, FRAME_W * 3, FRAME_H * 4);
     const data = pixels.data;
     for (let i = 0; i < data.length; i += 4) {
       const magenta = data[i] > 220 && data[i + 1] < 45 && data[i + 2] > 220;
@@ -37,11 +37,11 @@ export class NateTestScene extends Phaser.Scene {
     }
     ctx.putImageData(pixels, 0, 0);
 
-    const directions = { up: 0, down: 1, left: 2 };
+    const directions = { up: 0, down: 1, left: 2, right: 3 };
     for (const [direction, row] of Object.entries(directions)) {
       const frames = [];
-      for (let col = 0; col < 4; col++) {
-        const name = `${direction}${col}`;
+      for (const col of [0, 1, 2, 1]) {
+        const name = `${direction}${frames.length}`;
         texture.add(name, 0, col * FRAME_W, row * FRAME_H, FRAME_W, FRAME_H);
         frames.push({ key: 'nate-clean', frame: name });
       }
@@ -87,7 +87,7 @@ export class NateTestScene extends Phaser.Scene {
     this.physics.world.setBounds(12, 12, worldW - 24, worldH - 24);
     this.physics.add.existing(this.player);
     this.player.body.setCollideWorldBounds(true);
-    this.player.body.setSize(20, 18).setOffset(22, 38);
+    this.player.body.setSize(18, 12).setOffset(7, 18);
 
     this.cameras.main.setBounds(0, 0, worldW, worldH);
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
