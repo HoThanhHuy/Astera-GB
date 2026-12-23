@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
 import './style.css';
-import { NewarkScene } from './game/NewarkScene.js';
+import { NateTestScene } from './game/NateTestScene.js';
 
 const config = {
   type: Phaser.AUTO,
   parent: 'game',
   width: 480,
   height: 320,
-  backgroundColor: '#7bc8d4',
+  backgroundColor: '#287f9e',
   pixelArt: true,
   roundPixels: true,
   antialias: false,
@@ -21,7 +21,7 @@ const config = {
     default: 'arcade',
     arcade: { debug: false }
   },
-  scene: [NewarkScene]
+  scene: [NateTestScene]
 };
 
 new Phaser.Game(config);
