@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
 
-// Small movement test scene for the Gen-5 Nate overworld sheet.
-// Nate.png is a 364x724 sheet; this prototype treats it as 52x52 cells.
-const CELL = 52;
+// Nate's BW2 sheet is an irregular atlas with chroma-key backgrounds.
+// The bottom section contains a clean 4-frame strip for each of 3 facings.
 const nateSheet = new URL('../../Overworld/Nate.png', import.meta.url).href;
+const FRAME_W = 65;
+const FRAME_H = 64;
+const STRIP_X = 0;
+const STRIP_Y = 528;
 
 export class NateTestScene extends Phaser.Scene {
   constructor() {
@@ -11,30 +14,58 @@ export class NateTestScene extends Phaser.Scene {
   }
 
   preload() {
-    this.load.spritesheet('nate', nateSheet, {
-      frameWidth: CELL,
-      frameHeight: CELL
-    });
+    this.load.image('nate-source', nateSheet);
   }
 
   create() {
     const worldW = 640;
     const worldH = 480;
 
-    // Simple coastal test area: sea, beach, grass, paths and a few props.
-    const g = this.add.graphics();
+    // Build a transparent, correctly cropped texture from the bottom 4x3 strip.
+    const source = this.textures.get('nate-source').getSourceImage();
+    const texture = this.textures.createCanvas('nate-clean', FRAME_W * 4, FRAME_H * 3);
+    const ctx = texture.getContext();
+    ctx.drawImage(source, STRIP_X, STRIP_Y, FRAME_W * 4, FRAME_H * 3,
+      0, 0, FRAME_W * 4, FRAME_H * 3);
+
+    const pixels = ctx.getImageData(0, 0, FRAME_W * 4, FRAME_H * 3);
+    const data = pixels.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const magenta = data[i] > 220 && data[i + 1] < 45 && data[i + 2] > 220;
+      const green = data[i] < 45 && data[i + 1] > 220 && data[i + 2] < 45;
+      if (magenta || green) data[i + 3] = 0;
+    }
+    ctx.putImageData(pixels, 0, 0);
+
+    const directions = { up: 0, down: 1, left: 2 };
+    for (const [direction, row] of Object.entries(directions)) {
+      const frames = [];
+      for (let col = 0; col < 4; col++) {
+        const name = `${direction}${col}`;
+        texture.add(name, 0, col * FRAME_W, row * FRAME_H, FRAME_W, FRAME_H);
+        frames.push({ key: 'nate-clean', frame: name });
+      }
+      this.anims.create({
+        key: `nate-${direction}`,
+        frames,
+        frameRate: 8,
+        repeat: -1
+      });
+    }
+    texture.refresh();
+
+    // Coastal test map. Keep the Graphics object alive so the terrain renders.
+    const g = this.add.graphics().setDepth(0);
     g.fillStyle(0x287f9e).fillRect(0, 0, worldW, worldH);
     g.fillStyle(0xe8d29a).fillRect(0, 0, worldW, 112);
     g.fillStyle(0x78b96c).fillRect(0, 112, worldW, worldH - 112);
 
-    // Water highlights.
     for (let y = 18; y < 100; y += 28) {
       for (let x = 12; x < worldW; x += 86) {
         g.fillStyle(0x83d0d0, 0.8).fillRect(x, y, 24, 3);
       }
     }
 
-    // Sandy path and a small wooden pier.
     g.fillStyle(0xd7bd83).fillRect(0, 166, worldW, 42);
     g.fillStyle(0xc49b67).fillRect(486, 54, 54, 122);
     g.fillStyle(0x8a6548).fillRect(486, 54, 54, 8);
@@ -42,39 +73,21 @@ export class NateTestScene extends Phaser.Scene {
     g.fillStyle(0x8a6548).fillRect(486, 110, 54, 5);
     g.fillStyle(0x8a6548).fillRect(486, 138, 54, 5);
 
-    // Small houses and trees as simple placeholders.
     this.drawHouse(100, 270, 0xb85e4c);
     this.drawHouse(390, 292, 0xd6a34f);
     this.drawTree(65, 370);
     this.drawTree(570, 280);
     this.drawTree(300, 390);
-    g.destroy();
 
-    // Use a 4-frame strip per direction. Direction rows are a prototype
-    // mapping and can be adjusted after visually checking the source sheet.
-    const rows = { down: 0, left: 1, right: 2, up: 3 };
-    for (const [direction, row] of Object.entries(rows)) {
-      this.anims.create({
-        key: `nate-${direction}`,
-        frames: this.anims.generateFrameNumbers('nate', {
-          frames: [row * 7 + 1, row * 7 + 2, row * 7 + 3, row * 7 + 2]
-        }),
-        frameRate: 8,
-        repeat: -1
-      });
-    }
-
-    this.player = this.add.sprite(300, 245, 'nate', 1)
+    this.player = this.add.sprite(300, 245, 'nate-clean', 'down0')
       .setDepth(20)
       .setScale(1);
-
     this.facing = 'down';
-    this.player.play('nate-down');
 
     this.physics.world.setBounds(12, 12, worldW - 24, worldH - 24);
     this.physics.add.existing(this.player);
     this.player.body.setCollideWorldBounds(true);
-    this.player.body.setSize(18, 14).setOffset(17, 31);
+    this.player.body.setSize(20, 18).setOffset(22, 38);
 
     this.cameras.main.setBounds(0, 0, worldW, worldH);
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
@@ -100,7 +113,7 @@ export class NateTestScene extends Phaser.Scene {
   }
 
   drawHouse(x, y, roof) {
-    const g = this.add.graphics();
+    const g = this.add.graphics().setDepth(5);
     g.fillStyle(0x51483e).fillRect(x + 5, y + 24, 76, 48);
     g.fillStyle(0xe9d9b8).fillRect(x + 10, y + 30, 66, 40);
     g.fillStyle(roof).fillTriangle(x, y + 30, x + 43, y, x + 86, y + 30);
@@ -110,7 +123,7 @@ export class NateTestScene extends Phaser.Scene {
   }
 
   drawTree(x, y) {
-    const g = this.add.graphics();
+    const g = this.add.graphics().setDepth(8);
     g.fillStyle(0x76533a).fillRect(x - 5, y + 14, 10, 24);
     g.fillStyle(0x347b4b).fillCircle(x, y, 22);
     g.fillStyle(0x5aa65c).fillCircle(x - 8, y - 7, 10);
@@ -133,13 +146,16 @@ export class NateTestScene extends Phaser.Scene {
       body.setVelocity((vx / length) * speed, (vy / length) * speed);
       if (Math.abs(vx) > Math.abs(vy)) this.facing = vx < 0 ? 'left' : 'right';
       else this.facing = vy < 0 ? 'up' : 'down';
-      this.player.play(`nate-${this.facing}`, true);
+
+      this.player.setFlipX(this.facing === 'right');
+      const animation = this.facing === 'right' ? 'nate-left' : `nate-${this.facing}`;
+      this.player.play(animation, true);
     } else {
       body.setVelocity(0, 0);
       this.player.anims.stop();
-      // Idle frame at the start of the currently selected direction row.
-      const idleFrames = { down: 1, left: 8, right: 15, up: 22 };
-      this.player.setFrame(idleFrames[this.facing]);
+      const idle = this.facing === 'right' ? 'left0' : `${this.facing}0`;
+      this.player.setFrame(idle);
+      this.player.setFlipX(this.facing === 'right');
     }
   }
 }
